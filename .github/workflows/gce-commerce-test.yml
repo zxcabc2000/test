@@ -1,5 +1,6 @@
 name: Global Content Engine - commerce adapter tests
 # Runner validates private commerce adapters; no production credentials or deployment.
+# Private ref is pinned through workflow_dispatch or the default research branch.
 
 on:
   workflow_dispatch:
