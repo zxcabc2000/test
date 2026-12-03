@@ -1,0 +1,94 @@
+name: Global Content Engine - platform collection tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      private_ref:
+        description: Private application branch, tag, or commit to test
+        required: true
+        default: research/platform-collection-nine
+        type: string
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/gce-platform-collection-test.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gce-platform-collection-${{ inputs.private_ref || 'research/platform-collection-nine' }}
+  cancel-in-progress: false
+
+jobs:
+  test-platform-collection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out public runner
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check out private application code
+        uses: actions/checkout@v4
+        with:
+          repository: zxcabc2000/global-content-engine
+          ref: ${{ inputs.private_ref || 'research/platform-collection-nine' }}
+          token: ${{ secrets.GCE_READ_TOKEN }}
+          path: private-code
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install YAML validation dependency
+        run: python -m pip install --disable-pip-version-check pyyaml
+
+      - name: Compile Python collector and tests
+        working-directory: private-code
+        run: python -m compileall -q app collector tests
+
+      - name: Validate YAML and JSON configuration
+        working-directory: private-code
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          import yaml
+
+          for path in [Path("config/platforms.yaml"), Path("config/source_catalog.yaml"), Path("config/categories.yaml"), Path("config/content_boards.yaml"), Path("config/scoring.yaml"), Path("docker-compose.browser.yml")]:
+              with path.open(encoding="utf-8") as stream:
+                  yaml.safe_load(stream)
+              print("YAML OK:", path)
+          json.loads(Path("browser-extension/manifest.json").read_text(encoding="utf-8"))
+          print("JSON OK: browser-extension/manifest.json")
+          PY
+
+      - name: Run Python unit, adapter and SQLite migration tests
+        working-directory: private-code
+        run: python -m unittest discover -s tests -v
+
+      - name: Check browser extension JavaScript syntax
+        working-directory: private-code
+        run: node --check browser-extension/popup.js
+
+      - name: Check Cloudflare Worker JavaScript syntax
+        working-directory: private-code
+        run: node --check cloudflare/src/index.js
+
+      - name: Check deployment script syntax
+        working-directory: private-code
+        run: bash -n scripts/deploy-browser-capture.sh
+
+      - name: Build Worker without deploying
+        working-directory: private-code/cloudflare
+        run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/gce-worker-build
