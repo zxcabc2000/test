@@ -1,6 +1,6 @@
 name: Global Content Engine - platform collection tests
 # Validation runner: private source is checked out from the selected ref.
-# Final verification after discussion capability and live-smoke status updates.
+# Includes a non-blocking public Bilibili smoke probe; never deploys production.
 
 on:
   workflow_dispatch:
@@ -82,6 +82,29 @@ jobs:
       - name: Run Python unit, adapter and SQLite migration tests
         working-directory: private-code
         run: python -m unittest discover -s tests -v
+
+      - name: Smoke test Bilibili public popular feed (non-blocking)
+        working-directory: private-code
+        continue-on-error: true
+        run: |
+          set +e
+          python -m collector.cli --platform bilibili --surface popular --limit 5 > /tmp/bilibili-smoke.json
+          collector_exit=$?
+          set -e
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          payload = json.loads(Path("/tmp/bilibili-smoke.json").read_text(encoding="utf-8"))
+          print(json.dumps({
+              "status": payload.get("status"),
+              "error_code": payload.get("error_code"),
+              "items_seen": payload.get("items_seen"),
+              "items_accepted": payload.get("items_accepted"),
+              "request_count": payload.get("request_count"),
+              "outcome": (payload.get("metadata") or {}).get("outcome"),
+          }, ensure_ascii=False))
+          PY
+          echo "collector_exit=$collector_exit"
 
       - name: Check browser extension JavaScript syntax
         working-directory: private-code
