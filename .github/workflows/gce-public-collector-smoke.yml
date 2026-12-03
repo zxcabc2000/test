@@ -1,5 +1,5 @@
 name: Global Content Engine - public collector smoke test
-# Recheck public endpoints and GitHub discussion pagination without browser fingerprint spoofing.
+# Recheck public endpoints and GitHub comment JSON-array pagination after transport fix.
 
 on:
   workflow_dispatch:
