@@ -1,6 +1,6 @@
 name: Global Content Engine - platform collection tests
 # Validation runner: private source is checked out from the selected ref.
-# Includes independent-source isolation, empty-result semantics and per-surface schedule contract tests.
+# Includes independent-source isolation, empty-result semantics, safe public-page headers and schedule tests.
 
 on:
   workflow_dispatch:
