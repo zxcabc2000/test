@@ -44,13 +44,16 @@ jobs:
           toutiao_exit=$?
           timeout 30s python -m collector.cli --platform github --since daily > /tmp/github.json
           github_exit=$?
+          export TOUTIAO_EXIT=$toutiao_exit
+          export GITHUB_EXIT=$github_exit
           python - <<'PY'
           import json
+          import os
           from pathlib import Path
 
           for platform, path, exit_code in (
-              ("toutiao", Path("/tmp/toutiao.json"), ${toutiao_exit}),
-              ("github", Path("/tmp/github.json"), ${github_exit}),
+              ("toutiao", Path("/tmp/toutiao.json"), int(os.environ["TOUTIAO_EXIT"])),
+              ("github", Path("/tmp/github.json"), int(os.environ["GITHUB_EXIT"])),
           ):
               if not path.exists() or not path.read_text(encoding="utf-8").strip():
                   print({"platform": platform, "status": "timeout_or_no_json", "exit_code": exit_code})
