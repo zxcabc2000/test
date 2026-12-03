@@ -1,4 +1,5 @@
 name: Global Content Engine - commerce adapter tests
+# Runner validates private commerce adapters; no production credentials or deployment.
 
 on:
   workflow_dispatch:
