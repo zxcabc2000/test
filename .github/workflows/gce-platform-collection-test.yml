@@ -67,10 +67,21 @@ jobs:
           from pathlib import Path
           import yaml
 
+          parsed = {}
           for path in [Path("config/platforms.yaml"), Path("config/source_catalog.yaml"), Path("config/categories.yaml"), Path("config/content_boards.yaml"), Path("config/scoring.yaml"), Path("docker-compose.browser.yml")]:
               with path.open(encoding="utf-8") as stream:
-                  yaml.safe_load(stream)
+                  parsed[path.name] = yaml.safe_load(stream)
               print("YAML OK:", path)
+          expected = {"bilibili", "youtube", "instagram", "douyin", "tiktok", "xiaohongshu", "x", "github", "toutiao"}
+          platform_config = parsed["platforms.yaml"]
+          assert set(platform_config["platforms"]) == expected
+          assert set(platform_config["global_rules"]["platform_allowlist_only"]) == expected
+          catalog = parsed["source_catalog.yaml"]
+          for lane_id in ("platform_hotspot_discovery", "platform_normal_feed_discovery"):
+              lane = next(row for row in catalog["lanes"] if row["id"] == lane_id)
+              assert {row["id"] for row in lane["platforms"]} == expected, lane_id
+          assert "九个平台" in next(row for row in catalog["lanes"] if row["id"] == "platform_hotspot_discovery")["name"]
+          print("Nine-platform scope assertions OK")
           json.loads(Path("browser-extension/manifest.json").read_text(encoding="utf-8"))
           json.loads(Path("config/collection_schedule.json").read_text(encoding="utf-8"))
           json.loads(Path("config/discussion_schedule.json").read_text(encoding="utf-8"))
