@@ -1,0 +1,54 @@
+name: Global Content Engine - commerce adapter tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      private_ref:
+        description: Private code branch, tag, or commit to test
+        required: true
+        default: research/commerce-adapters
+        type: string
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/gce-commerce-test.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gce-commerce-${{ inputs.private_ref || 'research/commerce-adapters' }}
+  cancel-in-progress: false
+
+jobs:
+  test-commerce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out public runner
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check out private application code
+        uses: actions/checkout@v4
+        with:
+          repository: zxcabc2000/global-content-engine
+          ref: ${{ inputs.private_ref || 'research/commerce-adapters' }}
+          token: ${{ secrets.GCE_READ_TOKEN }}
+          path: private-code
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run commerce adapter contract tests
+        working-directory: private-code
+        run: node --test tests/commerce.test.mjs
+
+      - name: Check commerce module syntax
+        working-directory: private-code
+        run: node --check cloudflare/src/commerce.mjs
