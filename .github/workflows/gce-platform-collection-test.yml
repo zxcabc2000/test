@@ -1,6 +1,6 @@
 name: Global Content Engine - platform collection tests
 # Validation runner: private source is checked out from the selected ref.
-# Validate JSON-array transport, discussion migrations and all platform/comment adapter tests.
+# Final verification after discussion capability and live-smoke status updates.
 
 on:
   workflow_dispatch:
