@@ -1,0 +1,74 @@
+name: Global Content Engine - public collector smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/gce-public-collector-smoke.yml
+
+permissions:
+  contents: read
+
+jobs:
+  public-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out public runner
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check out private application code
+        uses: actions/checkout@v4
+        with:
+          repository: zxcabc2000/global-content-engine
+          ref: research/platform-collection-nine
+          token: ${{ secrets.GCE_READ_TOKEN }}
+          path: private-code
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Probe public Toutiao hot board and GitHub Trending once
+        working-directory: private-code
+        continue-on-error: true
+        run: |
+          set +e
+          timeout 30s python -m collector.cli --platform toutiao --limit 5 > /tmp/toutiao.json
+          toutiao_exit=$?
+          timeout 30s python -m collector.cli --platform github --since daily > /tmp/github.json
+          github_exit=$?
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          for platform, path, exit_code in (
+              ("toutiao", Path("/tmp/toutiao.json"), ${toutiao_exit}),
+              ("github", Path("/tmp/github.json"), ${github_exit}),
+          ):
+              if not path.exists() or not path.read_text(encoding="utf-8").strip():
+                  print({"platform": platform, "status": "timeout_or_no_json", "exit_code": exit_code})
+                  continue
+              try:
+                  result = json.loads(path.read_text(encoding="utf-8"))
+              except json.JSONDecodeError:
+                  print({"platform": platform, "status": "invalid_json", "exit_code": exit_code})
+                  continue
+              print({
+                  "platform": platform,
+                  "status": result.get("status"),
+                  "outcome": (result.get("metadata") or {}).get("outcome"),
+                  "request_count": result.get("request_count"),
+                  "items_seen": result.get("items_seen"),
+                  "items_accepted": result.get("items_accepted"),
+                  "error_code": result.get("error_code"),
+                  "first_titles": [item.get("title") for item in (result.get("items") or [])[:3]],
+                  "exit_code": exit_code,
+              })
+          PY
