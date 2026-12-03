@@ -1,6 +1,6 @@
 name: Global Content Engine - platform collection tests
 # Validation runner: private source is checked out from the selected ref.
-# Includes independent-source isolation, empty-result semantics, safe public-page headers and schedule tests.
+# Final validation after documenting public smoke evidence; re-checks all source code and config.
 
 on:
   workflow_dispatch:
