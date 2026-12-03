@@ -1,0 +1,66 @@
+name: Global Content Engine - Douyin tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      private_ref:
+        description: Private code branch, tag, or commit to test
+        required: true
+        default: research/douyin-official-search
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gce-douyin-${{ inputs.private_ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out public runner
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check out private application code
+        uses: actions/checkout@v4
+        with:
+          repository: zxcabc2000/global-content-engine
+          ref: ${{ inputs.private_ref }}
+          token: ${{ secrets.GCE_READ_TOKEN }}
+          path: private-code
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run mocked Douyin API contract tests
+        working-directory: private-code
+        run: node --test tests/douyin.test.mjs tests/douyin-hotsearch.test.mjs
+
+      - name: Run SQLite migration and persistence-schema tests
+        working-directory: private-code
+        run: python -m unittest discover -s tests -p 'test_douyin_migration.py' -v
+
+      - name: Check Worker JavaScript syntax
+        working-directory: private-code
+        run: node --check cloudflare/src/douyin-collector.mjs && node --check cloudflare/src/index.js
+
+      - name: Exercise collector against SQLite-backed D1 test adapter
+        working-directory: private-code
+        run: node --test tests/douyin-collector.test.mjs
+
+      - name: Build Cloudflare Worker without deploying
+        working-directory: private-code/cloudflare
+        run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/gce-worker-build
