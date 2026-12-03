@@ -1,4 +1,5 @@
 name: Global Content Engine - platform collection tests
+# Validation runner: private source is checked out from the selected ref.
 
 on:
   workflow_dispatch:
