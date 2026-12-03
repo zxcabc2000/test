@@ -8,12 +8,17 @@ on:
         required: true
         default: research/douyin-official-search
         type: string
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/gce-douyin-test.yml
 
 permissions:
   contents: read
 
 concurrency:
-  group: gce-douyin-${{ inputs.private_ref }}
+  group: gce-douyin-${{ inputs.private_ref || 'research/douyin-official-search' }}
   cancel-in-progress: false
 
 jobs:
@@ -30,7 +35,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: zxcabc2000/global-content-engine
-          ref: ${{ inputs.private_ref }}
+          ref: ${{ inputs.private_ref || 'research/douyin-official-search' }}
           token: ${{ secrets.GCE_READ_TOKEN }}
           path: private-code
           persist-credentials: false
