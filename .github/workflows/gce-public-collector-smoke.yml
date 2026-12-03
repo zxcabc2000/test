@@ -1,4 +1,5 @@
 name: Global Content Engine - public collector smoke test
+# Recheck public endpoints using the declared GCE user agent, without browser fingerprint spoofing.
 
 on:
   workflow_dispatch:
