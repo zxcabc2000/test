@@ -1,5 +1,5 @@
 name: Global Content Engine - public collector smoke test
-# Recheck public endpoints using the declared GCE user agent, without browser fingerprint spoofing.
+# Recheck public endpoints and GitHub discussion pagination without browser fingerprint spoofing.
 
 on:
   workflow_dispatch:
@@ -35,6 +35,27 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Probe public GitHub issue comments once
+        working-directory: private-code
+        continue-on-error: true
+        run: |
+          python - <<'PY'
+          from collector.adapters.github_comments import GitHubDiscussionAdapter
+
+          result = GitHubDiscussionAdapter().collect_issue_comments(
+              "octocat", "Hello-World", 1347, max_pages=1, per_page=100
+          )
+          print({
+              "platform": "github",
+              "surface": "issue_comments",
+              "status": result.status,
+              "comments_seen": result.comments_seen,
+              "comments_accepted": result.comments_accepted,
+              "error_code": result.error_code,
+              "first_comment": result.comments[0].text_excerpt[:120] if result.comments else None,
+          })
+          PY
 
       - name: Probe public Toutiao hot board and GitHub Trending once
         working-directory: private-code
