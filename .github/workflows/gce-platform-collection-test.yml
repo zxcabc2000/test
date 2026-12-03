@@ -1,5 +1,6 @@
 name: Global Content Engine - platform collection tests
 # Validation runner: private source is checked out from the selected ref.
+# Includes independent-source isolation and per-surface schedule contract tests.
 
 on:
   workflow_dispatch:
@@ -71,7 +72,9 @@ jobs:
                   yaml.safe_load(stream)
               print("YAML OK:", path)
           json.loads(Path("browser-extension/manifest.json").read_text(encoding="utf-8"))
+          json.loads(Path("config/collection_schedule.json").read_text(encoding="utf-8"))
           print("JSON OK: browser-extension/manifest.json")
+          print("JSON OK: config/collection_schedule.json")
           PY
 
       - name: Run Python unit, adapter and SQLite migration tests
