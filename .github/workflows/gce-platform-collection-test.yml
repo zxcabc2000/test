@@ -73,8 +73,10 @@ jobs:
               print("YAML OK:", path)
           json.loads(Path("browser-extension/manifest.json").read_text(encoding="utf-8"))
           json.loads(Path("config/collection_schedule.json").read_text(encoding="utf-8"))
+          json.loads(Path("config/discussion_schedule.json").read_text(encoding="utf-8"))
           print("JSON OK: browser-extension/manifest.json")
           print("JSON OK: config/collection_schedule.json")
+          print("JSON OK: config/discussion_schedule.json")
           PY
 
       - name: Run Python unit, adapter and SQLite migration tests
