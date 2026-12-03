@@ -1,6 +1,6 @@
 name: Global Content Engine - platform collection tests
 # Validation runner: private source is checked out from the selected ref.
-# Validate nine-platform collectors, isolated scheduling, empty outcomes and independent discussion pagination/adapters.
+# Validate nine-platform collectors, independent discussion pagination and YouTube/Douyin/GitHub comment adapters.
 
 on:
   workflow_dispatch:
