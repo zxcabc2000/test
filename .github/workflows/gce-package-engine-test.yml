@@ -49,6 +49,10 @@ jobs:
         working-directory: private-code
         run: git log -1 --format='%H %s'
 
+      - name: Confirm isolated environment configuration is present
+        working-directory: private-code
+        run: grep -q 'global-content-engine-dev' cloudflare/wrangler.toml
+
       - name: Run daily package engine tests
         working-directory: private-code
         run: node --test cloudflare/tests/gce-package.test.js
