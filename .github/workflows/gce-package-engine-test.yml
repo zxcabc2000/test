@@ -1,5 +1,5 @@
 name: GCE daily package engine tests
-# Tests the private application branch only. This workflow never deploys production.\n# Re-runs on runner workflow changes to validate the latest private branch head, including the canonical single-query GitHub project collector and cross-day snapshots.
+# Tests the private application branch only. This workflow never deploys production.\n# Re-runs on runner workflow changes to validate the latest private branch head, including the consolidated GitHub project collector, run logs, and cross-day snapshots.
 on:
   workflow_dispatch:
     inputs:
