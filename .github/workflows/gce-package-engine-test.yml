@@ -71,6 +71,12 @@ jobs:
         working-directory: private-code
         run: node --test --test-reporter=spec cloudflare/tests/gce-package.test.js
 
+      - name: Confirm version history and restore API routes
+        working-directory: private-code
+        run: |
+          grep -q 'packageHistoryMatch' cloudflare/src/index.js
+          grep -q 'packageRestoreMatch' cloudflare/src/index.js
+
       - name: Check Cloudflare Worker and package module syntax
         working-directory: private-code
         run: |
