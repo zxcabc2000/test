@@ -63,6 +63,7 @@ jobs:
           node --check cloudflare/src/index.js
           node --check cloudflare/src/gce-package.js
           node --check cloudflare/src/gce-github-store.js
+          node --check cloudflare/tests/gce-package.test.js
 
       - name: Build Worker without deploying
         working-directory: private-code/cloudflare
