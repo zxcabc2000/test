@@ -1,0 +1,60 @@
+name: GCE daily package engine tests
+# Tests the private application branch only. This workflow never deploys production.
+on:
+  workflow_dispatch:
+    inputs:
+      private_ref:
+        description: Private application branch, tag, or commit to test
+        required: true
+        default: dev/gce-package-engine
+        type: string
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/gce-package-engine-test.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gce-package-engine-${{ inputs.private_ref || 'dev/gce-package-engine' }}
+  cancel-in-progress: false
+
+jobs:
+  test-package-engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out public runner
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check out private application code
+        uses: actions/checkout@v4
+        with:
+          repository: zxcabc2000/global-content-engine
+          ref: ${{ inputs.private_ref || 'dev/gce-package-engine' }}
+          token: ${{ secrets.GCE_READ_TOKEN }}
+          path: private-code
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run daily package engine tests
+        working-directory: private-code
+        run: node --test cloudflare/tests/gce-package.test.js
+
+      - name: Check Cloudflare Worker and package module syntax
+        working-directory: private-code
+        run: |
+          node --check cloudflare/src/index.js
+          node --check cloudflare/src/gce-package.js
+
+      - name: Build Worker without deploying
+        working-directory: private-code/cloudflare
+        run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/gce-worker-build
