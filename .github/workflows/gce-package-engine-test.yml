@@ -92,7 +92,15 @@ jobs:
           node --check cloudflare/src/gce-github-store.js
           node --check cloudflare/src/gce-github-trending.js
           node --check cloudflare/tests/gce-package.test.js
-          node --check cloudflare/src/gce-github-trending.js
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const source = readFileSync('cloudflare/src/index.js', 'utf8');
+          const routes = source.split('if(path==="/api/collect/github"').length - 1;
+          const buttons = source.split("id='githubCollect'").length - 1;
+          if (routes !== 1 || buttons !== 1 || source.includes('collectGitHubProjects')) {
+            throw new Error('duplicate_or_legacy_github_collector_wiring');
+          }
+          NODE
 
       - name: Build Worker without deploying
         working-directory: private-code/cloudflare
