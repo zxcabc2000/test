@@ -45,6 +45,10 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Report checked-out private source revision
+        working-directory: private-code
+        run: git log -1 --format='%H %s'
+
       - name: Run daily package engine tests
         working-directory: private-code
         run: node --test cloudflare/tests/gce-package.test.js
