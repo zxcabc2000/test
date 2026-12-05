@@ -71,4 +71,4 @@ jobs:
 
       - name: Build isolated package-only development Worker without deploying
         working-directory: private-code/cloudflare
-        run: npx --yes wrangler@4 deploy --env dev --dry-run --outdir /tmp/gce-worker-dev-build
+        run: npx --yes wrangler@4 deploy --env dev --dry-run --outdir /tmp/gce-worker-dev-build && test -d /tmp/gce-worker-dev-build
