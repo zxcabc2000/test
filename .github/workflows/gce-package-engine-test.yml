@@ -49,6 +49,10 @@ jobs:
         working-directory: private-code
         run: git log -1 --format='%H %s'
 
+      - name: Check private branch patch formatting
+        working-directory: private-code
+        run: git diff --check
+
       - name: Verify isolated development environment cannot target production D1
         working-directory: private-code
         run: |
