@@ -49,13 +49,27 @@ jobs:
         working-directory: private-code
         run: git log -1 --format='%H %s'
 
-      - name: Confirm isolated environment configuration is present
+      - name: Verify isolated development environment cannot target production D1
         working-directory: private-code
-        run: grep -q 'global-content-engine-dev' cloudflare/wrangler.toml
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const config = readFileSync('cloudflare/wrangler.toml', 'utf8');
+          const dev = config.split('[env.dev]', 2)[1] || '';
+          if (!dev.includes('name = "global-content-engine-dev"')) {
+            throw new Error('isolated_worker_name_missing');
+          }
+          if (!dev.includes('GCE_GITHUB_BRANCH = "dev/gce-package-engine"')) {
+            throw new Error('isolated_package_branch_missing');
+          }
+          if (/^\\[\\[env\\.dev\\.d1_databases\\]\\]/m.test(config)) {
+            throw new Error('development_environment_must_not_bind_production_d1');
+          }
+          NODE
 
       - name: Run daily package engine tests
         working-directory: private-code
-        run: node --test cloudflare/tests/gce-package.test.js
+        run: node --test --test-reporter=spec cloudflare/tests/gce-package.test.js
 
       - name: Check Cloudflare Worker and package module syntax
         working-directory: private-code
