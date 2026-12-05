@@ -1,0 +1,115 @@
+name: GCE isolated development Worker deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      private_ref:
+        description: Private application branch, tag, or commit
+        required: true
+        default: dev/gce-package-engine
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gce-package-engine-dev-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-dev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out private application code
+        uses: actions/checkout@v4
+        with:
+          repository: zxcabc2000/global-content-engine
+          ref: ${{ inputs.private_ref }}
+          token: ${{ secrets.GCE_READ_TOKEN }}
+          path: private-code
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate required deployment secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GCE_ADMIN_TOKEN: ${{ secrets.GCE_ADMIN_TOKEN }}
+          GCE_READ_TOKEN: ${{ secrets.GCE_READ_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+          test -n "$GCE_ADMIN_TOKEN" || { echo "Missing GCE_ADMIN_TOKEN"; exit 1; }
+          test -n "$GCE_READ_TOKEN" || { echo "Missing GCE_READ_TOKEN"; exit 1; }
+
+      - name: Confirm development environment is isolated from production D1
+        working-directory: private-code
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const config = readFileSync('cloudflare/wrangler.toml', 'utf8');
+          const dev = config.split('[env.dev]', 2)[1] || '';
+          if (!dev.includes('name = "global-content-engine-dev"')) {
+            throw new Error('isolated_worker_name_missing');
+          }
+          if (!dev.includes('GCE_GITHUB_BRANCH = "dev/gce-package-engine"')) {
+            throw new Error('isolated_package_branch_missing');
+          }
+          if (config.includes('[[env.dev.d1_databases]]')) {
+            throw new Error('development_environment_must_not_bind_production_d1');
+          }
+          NODE
+
+      - name: Run all tests
+        working-directory: private-code
+        run: node --test --test-reporter=spec cloudflare/tests/*.test.js
+
+      - name: Check source syntax
+        working-directory: private-code
+        run: |
+          node --check cloudflare/src/index.js
+          node --check cloudflare/src/gce-package.js
+          node --check cloudflare/src/gce-github-store.js
+          node --check cloudflare/src/gce-github-collector.js
+
+      - name: Build isolated development Worker without deploying
+        working-directory: private-code/cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy --env dev --dry-run --outdir /tmp/gce-worker-dev-build
+
+      - name: Deploy only the isolated development Worker
+        working-directory: private-code/cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy --env dev
+
+      - name: Configure private GitHub storage credential
+        working-directory: private-code/cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GCE_READ_TOKEN: ${{ secrets.GCE_READ_TOKEN }}
+        run: printf '%s' "$GCE_READ_TOKEN" | npx --yes wrangler@4 secret put GCE_GITHUB_TOKEN --env dev
+
+      - name: Configure dashboard administrator credential
+        working-directory: private-code/cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GCE_ADMIN_TOKEN: ${{ secrets.GCE_ADMIN_TOKEN }}
+        run: printf '%s' "$GCE_ADMIN_TOKEN" | npx --yes wrangler@4 secret put ADMIN_TOKEN --env dev
+
+      - name: Verify Worker secret names are configured
+        working-directory: private-code/cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 secret list --env dev
