@@ -131,7 +131,8 @@ jobs:
           curl --silent --show-error --fail-with-body \
             -o "$INDEX" "$BASE_URL/api/packages" \
             -H "Authorization: Bearer $GCE_ADMIN_TOKEN"
-          jq -e --arg date "$DATE" --arg filename ("GCE_" + ($date | gsub("-"; "")) + ".gpg") '
+          FILENAME="GCE_${DATE//-/}.gpg"
+          jq -e --arg date "$DATE" --arg filename "$FILENAME" '
             .branch == "gce-demo-test" and
             any(.packages[]; .date == $date and .filename == $filename)
           ' "$INDEX" >/dev/null
