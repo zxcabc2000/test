@@ -50,6 +50,30 @@ jobs:
           if (/^\[env\.dev\]/m.test(c)) throw new Error('unexpected_dev_worker_environment');
           if (!/^GCE_ALLOW_UNENCRYPTED_PACKAGES = "true"$/m.test(c)) throw new Error('plaintext_debug_mode_not_enabled');
           NODE
+      - name: Verify live 163 hot discussion feed
+        run: |
+          node --input-type=module <<'NODE'
+          const response = await fetch('https://m.163.com/fe/api/hot/news/flow', {
+            headers: {
+              accept: 'application/json, text/plain, */*',
+              referer: 'https://m.163.com/hot',
+              'user-agent': 'Mozilla/5.0 (compatible; GlobalContentEngine/1.0)'
+            },
+            signal: AbortSignal.timeout(15000)
+          });
+          if (!response.ok) throw new Error('163_source_http_' + response.status);
+          const payload = await response.json();
+          const list = payload?.data?.list;
+          if (!Array.isArray(list)) throw new Error('163_source_schema_changed');
+          const valid = list.filter(item => item?.docid && item?.title);
+          if (!valid.length) throw new Error('163_source_no_valid_items');
+          console.log(JSON.stringify({
+            source: '163.com',
+            items: list.length,
+            valid_items: valid.length,
+            sample_title: valid[0].title
+          }, null, 2));
+          NODE
       - name: Run all Cloudflare tests
         working-directory: private-code
         run: node --test --test-reporter=spec cloudflare/tests/*.test.js
