@@ -95,6 +95,7 @@ jobs:
           grep -q 'rssSection' cloudflare/src/index.js
           grep -q 'leadLibrarySection' cloudflare/src/index.js
           grep -q 'D1 线索台账未绑定' cloudflare/src/index.js
+          grep -q 'id="leadEntrySection"' cloudflare/tests/gce-package.test.js
 
       - name: Check Cloudflare Worker and package module syntax
         working-directory: private-code
