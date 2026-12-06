@@ -84,6 +84,13 @@ jobs:
           grep -q 'packageHistoryMatch' cloudflare/src/index.js
           grep -q 'packageRestoreMatch' cloudflare/src/index.js
 
+      - name: Confirm persistent cross-day repository identity index
+        working-directory: private-code
+        run: |
+          grep -q 'findLatestRecordsByIds' cloudflare/src/gce-github-store.js
+          grep -q 'by_record_id' cloudflare/src/gce-github-store.js
+          grep -q 'findLatestRecordsByIds(env' cloudflare/src/gce-github-collector.js
+
       - name: Check Cloudflare Worker and package module syntax
         working-directory: private-code
         run: |
