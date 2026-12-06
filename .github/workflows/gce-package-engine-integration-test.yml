@@ -85,6 +85,7 @@ jobs:
           node --check cloudflare/src/gce-github-store.js
           node --check cloudflare/src/gce-github-collector.js
           node --check cloudflare/src/gce-163-collector.js
+          echo '163 collector date-validation regression test is included in the full test suite.'
       - name: Build integration Worker without deploying
         working-directory: private-code/cloudflare
         run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/gce-production-build
