@@ -91,6 +91,9 @@ jobs:
           grep -q 'by_record_id' cloudflare/src/gce-github-store.js
           grep -q 'findLatestRecordsByIds(env' cloudflare/src/gce-github-collector.js
           grep -q 'previousEntry?.date' cloudflare/src/gce-github-collector.js
+          grep -q 'leadEntrySection' cloudflare/src/index.js
+          grep -q 'rssSection' cloudflare/src/index.js
+          grep -q 'leadLibrarySection' cloudflare/src/index.js
 
       - name: Check Cloudflare Worker and package module syntax
         working-directory: private-code
