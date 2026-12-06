@@ -1,4 +1,5 @@
 name: GCE production Worker integration checks
+# Validates the integrated application branch; never deploys.
 on:
   push:
     branches: [main]
