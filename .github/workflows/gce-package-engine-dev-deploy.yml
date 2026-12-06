@@ -56,6 +56,13 @@ jobs:
           if (!dev.includes('GCE_GITHUB_BRANCH = "dev/gce-package-engine"')) {
             throw new Error('isolated_package_branch_missing');
           }
+          if (!dev.includes('GCE_ALLOW_UNENCRYPTED_PACKAGES = "true"')) {
+            throw new Error('isolated_debug_plaintext_opt_in_missing');
+          }
+          const production = config.split('[env.dev]', 1)[0];
+          if (production.includes('GCE_ALLOW_UNENCRYPTED_PACKAGES')) {
+            throw new Error('plaintext_packages_must_not_be_enabled_outside_dev');
+          }
           if (config.includes('[[env.dev.d1_databases]]')) {
             throw new Error('development_environment_must_not_bind_production_d1');
           }
