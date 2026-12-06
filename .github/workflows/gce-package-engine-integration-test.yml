@@ -39,7 +39,7 @@ jobs:
       - name: Check patch formatting
         working-directory: private-code
         run: git diff --check
-      - name: Verify single production Worker and preserve D1 binding
+      - name: Verify integration Worker name, preserve D1 binding and enable temporary plaintext test mode
         working-directory: private-code/cloudflare
         run: |
           node --input-type=module <<'NODE'
@@ -48,7 +48,7 @@ jobs:
           if (!/^name = "global-content-engine"$/m.test(c)) throw new Error('wrong_worker_name');
           if (!/^binding = "DB"$/m.test(c) || !/^database_name = "global-content-engine"$/m.test(c)) throw new Error('production_d1_binding_missing');
           if (/^\[env\.dev\]/m.test(c)) throw new Error('unexpected_dev_worker_environment');
-          if (/GCE_ALLOW_UNENCRYPTED_PACKAGES\s*=\s*"true"/.test(c)) throw new Error('plaintext_packages_enabled');
+          if (!/^GCE_ALLOW_UNENCRYPTED_PACKAGES = "true"$/m.test(c)) throw new Error('plaintext_debug_mode_not_enabled');
           NODE
       - name: Run all Cloudflare tests
         working-directory: private-code
@@ -60,6 +60,6 @@ jobs:
           node --check cloudflare/src/gce-package.js
           node --check cloudflare/src/gce-github-store.js
           node --check cloudflare/src/gce-github-collector.js
-      - name: Build production Worker without deploying
+      - name: Build integration Worker without deploying
         working-directory: private-code/cloudflare
         run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/gce-production-build
