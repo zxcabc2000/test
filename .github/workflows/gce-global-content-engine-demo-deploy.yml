@@ -101,21 +101,20 @@ jobs:
           set -euo pipefail
           BASE_URL="https://global-content-engine.open2tofree.workers.dev"
           DATE="$(date -u +%F)"
-          HEADERS="$(mktemp)"
           BODY="$(mktemp)"
           READBACK="$(mktemp)"
           INDEX="$(mktemp)"
           HISTORY="$(mktemp)"
-          trap 'rm -f "$HEADERS" "$BODY" "$READBACK" "$INDEX" "$HISTORY"' EXIT
+          trap 'rm -f "$BODY" "$READBACK" "$INDEX" "$HISTORY"' EXIT
 
           curl --silent --show-error --fail-with-body \
-            -D "$HEADERS" -o "$BODY" \
+            -o "$BODY" \
             -X POST "$BASE_URL/api/collect/163" \
             -H "Authorization: Bearer $GCE_ADMIN_TOKEN" \
             -H "Content-Type: application/json" \
             --data "{\"date\":\"$DATE\",\"limit\":10}"
 
-          jq -e --arg date "$DATE" --arg branch "gce-demo-test" '
+          jq -e --arg date "$DATE" '
             .ok == true and .package_written == true and
             .date == $date and .filename == ("GCE_" + ($date | gsub("-"; "")) + ".gpg") and
             .commit_sha != null
