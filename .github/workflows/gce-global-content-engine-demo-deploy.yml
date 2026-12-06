@@ -1,0 +1,101 @@
+name: GCE demo deployment to global-content-engine
+
+on:
+  workflow_dispatch:
+    inputs:
+      private_ref:
+        description: Private application branch, tag, or commit to deploy
+        required: true
+        default: integration/package-engine-production
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gce-global-content-engine-demo-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out private GCE application code
+        uses: actions/checkout@v4
+        with:
+          repository: zxcabc2000/global-content-engine
+          ref: ${{ inputs.private_ref }}
+          token: ${{ secrets.GCE_READ_TOKEN }}
+          path: private-code
+          persist-credentials: false
+
+      - name: Validate deployment credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+
+      - name: Verify exact production Worker target and isolated package branch
+        working-directory: private-code/cloudflare
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const config = readFileSync('wrangler.toml', 'utf8');
+          const name = config.match(/^name\s*=\s*"([^"]+)"/m)?.[1];
+          const packageBranch = config.match(/^GCE_GITHUB_BRANCH\s*=\s*"([^"]+)"/m)?.[1];
+          const plaintext = config.match(/^GCE_ALLOW_UNENCRYPTED_PACKAGES\s*=\s*"([^"]+)"/m)?.[1];
+          if (name !== 'global-content-engine') throw new Error('unexpected_worker_name: ' + name);
+          if (packageBranch !== 'gce-demo-test') throw new Error('demo_branch_not_isolated');
+          if (plaintext !== 'true') throw new Error('debug_plaintext_mode_not_enabled');
+          const db = config.match(/database_name\s*=\s*"([^"]+)"/m)?.[1];
+          if (db !== 'global-content-engine') throw new Error('unexpected_d1_binding');
+          console.log(JSON.stringify({worker: name, package_branch: packageBranch, d1_database: db, plaintext_debug: true}));
+          NODE
+
+      - name: Run complete GCE test suite
+        working-directory: private-code
+        run: node --test --test-reporter=spec cloudflare/tests/*.test.js
+
+      - name: Check all Worker source syntax
+        working-directory: private-code
+        run: |
+          for file in cloudflare/src/*.js; do
+            node --check "$file"
+          done
+
+      - name: Build exact target without deploying
+        working-directory: private-code/cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/gce-production-demo-build
+
+      - name: Deploy GCE demo to the exact Worker name
+        working-directory: private-code/cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy
+
+      - name: Verify deployed Worker secrets are present
+        working-directory: private-code/cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@4 secret list > /tmp/gce-worker-secrets.json
+          cat /tmp/gce-worker-secrets.json
+          grep -q 'ADMIN_TOKEN' /tmp/gce-worker-secrets.json || { echo "ADMIN_TOKEN missing; configure it in Worker settings."; exit 1; }
+          grep -q 'GCE_GITHUB_TOKEN' /tmp/gce-worker-secrets.json || { echo "GCE_GITHUB_TOKEN missing; configure it in Worker settings."; exit 1; }
+
+      - name: Deployment summary
+        run: |
+          {
+            echo "Worker deployed: global-content-engine"
+            echo "Daily package branch: gce-demo-test"
+            echo "D1 binding retained; no migration command was run."
+            echo "Plaintext package mode is temporary and for demonstration only."
+          } >> "$GITHUB_STEP_SUMMARY"
