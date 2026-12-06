@@ -89,6 +89,7 @@ jobs:
         run: |
           grep -q 'findLatestRecordsByIds' cloudflare/src/gce-github-store.js
           grep -q 'by_record_id' cloudflare/src/gce-github-store.js
+          grep -q 'const legacyDates = state.entries' cloudflare/src/gce-github-store.js
           grep -q 'findLatestRecordsByIds(env' cloudflare/src/gce-github-collector.js
           grep -q 'previousEntry?.date' cloudflare/src/gce-github-collector.js
           grep -q 'leadEntrySection' cloudflare/src/index.js
