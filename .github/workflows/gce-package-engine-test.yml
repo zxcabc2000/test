@@ -34,6 +34,11 @@ jobs:
       - name: Validate isolated development deployment workflow YAML
         run: ruby -e 'require "yaml"; YAML.load_file(".github/workflows/gce-package-engine-dev-deploy.yml")'
 
+      - name: Confirm deployment workflow enforces the encryption release gate
+        run: |
+          grep -q 'GCE_ALLOW_UNENCRYPTED_PACKAGES = "true"' .github/workflows/gce-package-engine-dev-deploy.yml
+          grep -q 'plaintext_packages_must_not_be_enabled_outside_dev' .github/workflows/gce-package-engine-dev-deploy.yml
+
       - name: Check out private application code
         uses: actions/checkout@v4
         with:
