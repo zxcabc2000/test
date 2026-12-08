@@ -1,3 +1,0 @@
-GitHub connector write permission test
-Created: 2026-12-08
-This file will be removed after verification.
