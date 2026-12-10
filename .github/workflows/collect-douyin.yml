@@ -1,0 +1,61 @@
+name: GCE Douyin hot-search collection
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 1 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gce-douyin-hot-collection
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out private GCE main
+        uses: actions/checkout@v4
+        with:
+          repository: zxcabc2000/global-content-engine
+          ref: main
+          token: ${{ secrets.GCE_READ_TOKEN }}
+          path: private-code
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run offline Douyin collector tests
+        working-directory: private-code
+        run: python3 -m unittest discover -s tests -p 'test_douyin_hot.py' -v
+
+      - name: Collect public Douyin hot search
+        working-directory: private-code
+        run: python3 -m app.douyin_hot
+
+      - name: Commit snapshot to private GCE main
+        working-directory: private-code
+        env:
+          GCE_READ_TOKEN: ${{ secrets.GCE_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- data/douyin/
+          if git diff --cached --quiet; then
+            echo "No Douyin snapshot changes to commit."
+            exit 0
+          fi
+          git commit -m "data: archive Douyin hot-search snapshot" \
+            -m "Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>"
+          git fetch origin main
+          git rebase origin/main
+          AUTH_HEADER="$(printf 'x-access-token:%s' "$GCE_READ_TOKEN" | base64 -w 0)"
+          git -c http.extraheader="AUTHORIZATION: basic $AUTH_HEADER" push origin HEAD:main
