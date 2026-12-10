@@ -55,7 +55,6 @@ jobs:
           fi
           git commit -m "data: archive Douyin hot-search snapshot" \
             -m "Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>"
-          git fetch origin main
+          git -c http.extraheader="AUTHORIZATION: basic $AUTH_HEADER" fetch origin main
           git rebase origin/main
-          AUTH_HEADER="$(printf 'x-access-token:%s' "$GCE_READ_TOKEN" | base64 -w 0)"
           git -c http.extraheader="AUTHORIZATION: basic $AUTH_HEADER" push origin HEAD:main
